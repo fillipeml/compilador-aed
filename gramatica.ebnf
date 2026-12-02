@@ -1,0 +1,27 @@
+(* MiniAED — gramática sintática em EBNF.
+   Literais entre aspas são os próprios tokens.
+   IDENT, INT e EOF são categorias produzidas pelo analisador léxico. *)
+
+programa = { comando }, EOF ;
+
+comando = "var", IDENT, "=", expressao, ";"
+        | IDENT, "=", expressao, ";"
+        | "imprima", expressao, ";" ;
+
+expressao = termo, { ( "+" | "-" ), termo } ;
+termo     = unario, { ( "*" | "/" ), unario } ;
+unario    = "-", unario | primario ;
+primario  = INT | IDENT | "(", expressao, ")" ;
+
+(* Regras léxicas
+   IDENT: [A-Za-z_][A-Za-z0-9_]*, exceto "var" e "imprima".
+   INT:   [0-9]+ (o sinal de menos é um token separado).
+   EOF:   fim da entrada, emitido pelo analisador.
+   Símbolos: = ; + - * / ( )
+   Espaço, tabulação, tabulação vertical, avanço de página e quebras
+   LF/CRLF/CR são ignorados. // inicia comentário até a quebra de linha
+   ou EOF e tem prioridade sobre o símbolo /.
+   As palavras reservadas e os identificadores distinguem caixa. *)
+
+(* Na AST, as repetições de expressao e termo agrupam operadores
+   binários à esquerda. A recursão em unario permite sinais sucessivos. *)

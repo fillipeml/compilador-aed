@@ -1,0 +1,107 @@
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
+class InterpretadorTest(unittest.TestCase):
+    def executar(self, fonte, *opcoes):
+        return subprocess.run(
+            [sys.executable, "-m", "miniaed", *opcoes, "-"],
+            cwd=PROJECT_ROOT,
+            input=fonte,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=10,
+        )
+
+    def verificar_erro(self, resultado, local, fase):
+        self.assertEqual(resultado.returncode, 1, resultado.stderr)
+        self.assertEqual(resultado.stdout, "")
+        self.assertTrue(
+            resultado.stderr.startswith(f"{local}: erro {fase}: "),
+            resultado.stderr,
+        )
+
+    def test_le_arquivo_utf8_e_executa_atribuicao(self):
+        fonte = (
+            "// Variáveis com nomes distintos\n"
+            "var Total = 7; var total = 2;\n"
+            "total = Total - total;\n"
+            "imprima total; imprima Total;\n"
+        )
+        with tempfile.TemporaryDirectory() as diretorio:
+            caminho = Path(diretorio) / "programa.cmp"
+            caminho.write_text(fonte, encoding="utf-8")
+            resultado = subprocess.run(
+                [sys.executable, "-m", "miniaed", str(caminho)],
+                cwd=PROJECT_ROOT,
+                capture_output=True,
+                encoding="utf-8",
+                timeout=10,
+            )
+        self.assertEqual(resultado.returncode, 0, resultado.stderr)
+        self.assertEqual(resultado.stdout, "5\n7\n")
+        self.assertEqual(resultado.stderr, "")
+
+    def test_precedencia_associatividade_e_divisao_inteira(self):
+        resultado = self.executar(
+            "imprima 2 + 3 * 4;\n"
+            "imprima (2 + 3) * 4;\n"
+            "imprima 19 - 8 - 2;\n"
+            "imprima 48 / 4 / 3; // divisão em sequência\n"
+            "imprima --3 * -2;\n"
+            "imprima -7 / 2;\n"
+        )
+        self.assertEqual(resultado.returncode, 0, resultado.stderr)
+        self.assertEqual(resultado.stdout, "14\n20\n9\n4\n-6\n-4\n")
+        self.assertEqual(resultado.stderr, "")
+
+    def test_programa_sem_comandos(self):
+        resultado = self.executar("  // comentário sem quebra de linha")
+        self.assertEqual(resultado.returncode, 0, resultado.stderr)
+        self.assertEqual(resultado.stdout, "")
+        self.assertEqual(resultado.stderr, "")
+
+    def test_indica_posicao_do_caractere_invalido(self):
+        resultado = self.executar("// comentário\nimprima @;\n")
+        self.verificar_erro(resultado, "2:9", "léxico")
+
+    def test_indica_posicao_do_token_inesperado(self):
+        resultado = self.executar("var x = 1\nimprima x;\n")
+        self.verificar_erro(resultado, "2:1", "sintático")
+
+    def test_analisa_programa_inteiro_antes_de_executar(self):
+        resultado = self.executar("imprima 7;\nimprima ausente;\n")
+        self.verificar_erro(resultado, "2:9", "semântico")
+
+    def test_exige_declaracao_anterior_e_unica(self):
+        casos = (
+            ("x = 1;\nvar x = 2;\n", "1:1"),
+            ("var x = x + 1;\n", "1:9"),
+            ("var x = 1;\nvar x = 2;\n", "2:5"),
+        )
+        for fonte, local in casos:
+            with self.subTest(fonte=fonte):
+                self.verificar_erro(self.executar(fonte), local, "semântico")
+
+    def test_divisao_por_zero_e_erro_de_execucao(self):
+        resultado = self.executar("imprima 1 / 0;\n")
+        self.assertEqual(resultado.returncode, 1, resultado.stderr)
+        self.assertEqual(resultado.stdout, "")
+        self.assertRegex(resultado.stderr, r"^1:\d+: erro de execução: ")
+
+    def test_opcao_tokens_para_apos_a_analise_lexica(self):
+        resultado = self.executar("var 42", "--tokens")
+        self.assertEqual(resultado.returncode, 0, resultado.stderr)
+        self.assertIn("INT", resultado.stdout)
+        self.assertIn("EOF", resultado.stdout)
+
+    def test_opcao_ast_para_apos_a_analise_sintatica(self):
+        resultado = self.executar("imprima ausente;\n", "--ast")
+        self.assertEqual(resultado.returncode, 0, resultado.stderr)
+        self.assertIn("ausente", resultado.stdout)

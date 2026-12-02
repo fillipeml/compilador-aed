@@ -1,0 +1,185 @@
+---
+lang: pt-BR
+title-meta: MiniAED · Relatório técnico
+papersize: a4
+fontsize: 11pt
+geometry:
+  - top=23mm
+  - bottom=23mm
+  - left=25mm
+  - right=25mm
+mainfont: Latin Modern Roman
+sansfont: Latin Modern Sans
+monofont: Latin Modern Mono
+linestretch: 1.13
+toc: false
+header-includes: |
+  \usepackage{xcolor}
+  \usepackage{fancyhdr}
+  \definecolor{AEDNavy}{HTML}{15334D}
+  \pagestyle{fancy}
+  \fancyhf{}
+  \fancyhead[L]{\sffamily\small\color{AEDNavy}MiniAED}
+  \fancyhead[R]{\sffamily\small\color{AEDNavy}Relatório técnico}
+  \fancyfoot[R]{\sffamily\small\color{AEDNavy}\thepage}
+  \setlength{\headheight}{14pt}
+  \renewcommand{\headrulewidth}{0.4pt}
+  \setlength{\parindent}{0pt}
+---
+
+```{=latex}
+{\color{AEDNavy}\sffamily\bfseries\fontsize{30}{35}\selectfont MiniAED\par}
+\smallskip
+{\color{AEDNavy}\sffamily\large Interpretador de uma linguagem imperativa de inteiros\par}
+\medskip
+```
+
+# Linguagem proposta
+
+MiniAED é uma linguagem textual para escrever cálculos sequenciais com variáveis. O projeto aplica análise léxica, análise sintática e verificação semântica a um conjunto de comandos pequeno o bastante para acompanhar manualmente a passagem do programa-fonte até a saída. A implementação usa Python e a biblioteca padrão.
+
+Cada comando termina com ponto e vírgula. O programa pode conter zero ou mais comandos, distribuídos livremente entre linhas.
+
+| Forma | Efeito |
+|:--|:--|
+| `var nome = expressão;` | Declara uma variável e atribui seu valor inicial. |
+| `nome = expressão;` | Atualiza o valor de uma variável já declarada. |
+| `imprima expressão;` | Avalia a expressão e escreve o inteiro em uma linha da saída. |
+
+As expressões admitem literais inteiros, referências a variáveis, agrupamento por parênteses, menos unário e os operadores binários `+`, `-`, `*` e `/`. A precedência, da maior para a menor, é agrupamento, menos unário, multiplicação e divisão, soma e subtração. Os operadores binários de mesma precedência se associam à esquerda. Em `10 - 3 - 2`, a primeira subtração produz `7` e a segunda produz `5`.
+
+A divisão inteira arredonda o quociente para baixo. Assim, `7 / 2` produz `3` e `-7 / 2` produz `-4`. A divisão por zero gera um erro durante a avaliação da expressão. O estado do programa consiste em um único escopo de variáveis inteiras.
+
+## Convenções léxicas
+
+| Categoria | Reconhecimento |
+|:--|:--|
+| Identificador | `[A-Za-z_][A-Za-z0-9_]*` |
+| Literal inteiro | `[0-9]+` |
+| Palavras reservadas | `var` e `imprima` |
+| Símbolos | `=`, `;`, `(`, `)`, `+`, `-`, `*` e `/` |
+| Fim da entrada | Marcador inserido pelo analisador léxico. |
+
+Os nomes diferenciam letras maiúsculas e minúsculas. Espaços em branco e comentários de `//` até o fim da linha são ignorados. O analisador reconhece `//` antes do operador de divisão `/`. O sinal em `-7` é um token separado do literal `7`, o que permite aplicar a mesma regra sintática em `-7`, `-x` e `-(1 + 2)`.
+
+A extensão `.cmp` e o início de comentário `//` seguem os exemplos das aulas 06 e 07. O conjunto de comandos e as regras de avaliação são escolhas desta proposta.
+
+```{=latex}
+\newpage
+```
+
+# Arquitetura e decisões de implementação
+
+O fluxo de execução parte do texto-fonte, passa pela sequência de tokens e pela árvore sintática abstrata (AST), verifica a ordem das declarações e avalia os comandos. A divisão em etapas permite inspecionar a informação produzida em cada ponto e localizar o primeiro erro na fase em que ele é detectado.
+
+## Análise léxica
+
+O analisador aplica uma expressão regular com alternativas nomeadas a partir da posição atual no texto. Cada token registra sua categoria, seu lexema e sua posição inicial em linha e coluna. Identificadores são reconhecidos por inteiro antes de comparar seu lexema com palavras reservadas. Por exemplo, `variavel` é um identificador único, embora comece com as letras de `var`. Quando nenhuma alternativa casa na posição atual, o analisador indica o caractere inesperado.
+
+## Análise sintática
+
+A gramática completa em EBNF está no arquivo `gramatica.ebnf`. O analisador implementa descida recursiva preditiva com um token de antecipação. Os conjuntos FIRST das alternativas de comando são disjuntos. Declarações começam com `var`, atribuições com um identificador e impressões com `imprima`. Dentro das expressões, as operações são distribuídas em níveis. A soma consome termos, a multiplicação consome expressões unárias e os parênteses reabrem o reconhecimento de uma expressão completa. A repetição no nível aditivo começa com `+` ou `-` e o nível pode terminar antes de `;` ou `)`. Essa distinção permite decidir com um token se a expressão deve continuar.
+
+As repetições dos operadores binários substituem a recursão à esquerda. A cada operador, o analisador cria um nó cuja ramificação esquerda contém o resultado sintático já acumulado. Isso preserva a associatividade à esquerda em sequências como `10 - 3 - 2`. A AST distingue declarações, atribuições e impressões. Nas expressões, ela registra literais, referências e operações. Os parênteses determinam a estrutura da árvore durante o reconhecimento.
+
+## Verificação semântica
+
+A verificação percorre os comandos na ordem do texto e mantém uma tabela dos nomes já declarados. Ela exige uma declaração anterior para toda leitura e para todo destino de atribuição. Também rejeita a repetição de uma declaração. O inicializador é verificado antes da inclusão de seu nome, então `var x = x + 1;` falha quando tenta ler `x`. A execução começa depois que todo o programa passa pela verificação semântica.
+
+## Execução
+
+O interpretador mantém os valores das variáveis em um dicionário. Cada expressão é percorrida em pós-ordem. A pilha de avaliação acumula os valores dos operandos, da esquerda para a direita, e a operação substitui esses valores pelo resultado. Cada comando grava o resultado no ambiente ou o apresenta na saída. O token do operador identifica a posição do erro se o divisor avaliado for zero.
+
+```{=latex}
+\newpage
+```
+
+# Exemplos de execução
+
+Abra um terminal na raiz do projeto e execute o exemplo com Python 3. O arquivo-fonte é lido em UTF-8.
+
+```sh
+python3 -m miniaed exemplos/calculo.cmp
+```
+
+## Cálculo com variáveis
+
+Conteúdo de `exemplos/calculo.cmp`
+
+```text
+// Declaração, precedência, atribuição e divisão inteira
+var base = 10;
+var total = base + 2 * 3;
+imprima total;
+total = (total - 4) / 2;
+imprima total;
+imprima -7 / 2;
+```
+
+Saída
+
+```text
+16
+6
+-4
+```
+
+A expressão inicial de `total` é agrupada como `base + (2 * 3)`. Na atribuição seguinte, os parênteses dão prioridade à subtração. O valor de `total` muda de `16` para `6`. A última impressão mostra a regra de arredondamento para um quociente negativo.
+
+## Rastreamento da segunda declaração
+
+| Etapa | Resultado relevante |
+|:--|:--|
+| Léxica | `var`, `total`, `=`, `base`, `+`, `2`, `*`, `3`, `;`. |
+| Sintática | Declaração de `total` com uma soma. O operando direito da soma é a multiplicação. |
+| Semântica | A referência a `base` é válida porque o nome foi declarado na linha anterior. |
+| Execução | A multiplicação produz `6`. A soma produz `16`, que é associado a `total`. |
+
+Um teste manual curto pode usar `imprima 10 - 3 - 2;` e `imprima 10 - (3 - 2);` no mesmo arquivo. As saídas esperadas são `5` e `9`, respectivamente. O par de entradas verifica tanto a regra de associatividade quanto a capacidade de alterar a ordem de avaliação com parênteses.
+
+Execute `python3 -m miniaed --tokens exemplos/calculo.cmp` e procure os tokens da segunda declaração na linha 3.
+
+```{=latex}
+\newpage
+```
+
+# Diagnósticos e aprendizados
+
+Os diagnósticos da linguagem indicam a fase, a linha e a coluna, com contagem a partir de 1. A interface de linha de comando envia os erros para a saída de diagnóstico (`stderr`) e encerra com código `1`.
+
+**Erro léxico.** Em `imprima @;`, o caractere `@` está na coluna 9.
+
+```text
+1:9: erro léxico: caractere inesperado '@'
+```
+
+**Erro sintático.** Para `var x = 1` na primeira linha seguida de `imprima x;` na segunda, o analisador encontra `imprima` onde esperava o delimitador do primeiro comando.
+
+```text
+2:1: erro sintático: esperado ';', encontrado 'imprima'
+```
+
+**Erro semântico.** O comando `imprima x;` tem forma válida. Sua execução depende de uma declaração anterior para `x`.
+
+```text
+1:9: erro semântico: variável 'x' não declarada
+```
+
+**Erro de execução.** A expressão em `imprima 8 / (3 - 3);` passa pelo reconhecimento sintático e pela verificação dos nomes. A avaliação do divisor produz zero.
+
+```text
+1:11: erro de execução: divisão por zero
+```
+
+## Dificuldades e aprendizados do projeto
+
+Conciliar uma gramática preditiva com a associatividade à esquerda exige cuidar tanto do reconhecimento quanto da montagem da AST. Uma sequência de operadores de mesma precedência é reconhecida em um laço, mas o resultado depende de como cada nó é agregado à esquerda. O caso `10 - 3 - 2` torna essa decisão observável na saída.
+
+Também é importante separar a estrutura de uma expressão da validade de seus nomes e valores. A árvore de `imprima x;` representa um comando completo, embora a tabela de nomes possa rejeitar `x`. Em `8 / (3 - 3)`, o problema aparece quando o divisor é avaliado. Carregar as posições dos tokens até essas fases permite localizar os quatro tipos de erro com a mesma convenção.
+
+## Referências da disciplina
+
+- Aulas 03 e 04, *Análise Léxica* e *Analisador Léxico*. Reconhecimento e maior extensão do lexema.
+- Aulas 06 e 07, *Analisador Sintático* e *Analisador Sintático e GLC*. Exemplos de entradas, comentários e tokens.
+- Aula 09, *Análise Sintática Preditiva LL(1)*. Escolha de produção com um token de antecipação.
+- AHO, A. V. et al. *Compiladores: princípios, técnicas e ferramentas*. 2. ed. São Paulo, Pearson Addison-Wesley, 2008. Capítulos 3 e 4.

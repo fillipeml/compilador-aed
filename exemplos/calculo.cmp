@@ -1,0 +1,7 @@
+// Declaração, precedência, atribuição e divisão inteira
+var base = 10;
+var total = base + 2 * 3;
+imprima total;
+total = (total - 4) / 2;
+imprima total;
+imprima -7 / 2;

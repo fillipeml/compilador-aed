@@ -1,0 +1,1 @@
+"""Interpretador da linguagem MiniAED."""
