@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 import tempfile
@@ -9,12 +10,19 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class InterpretadorTest(unittest.TestCase):
-    def executar(self, fonte, *opcoes):
+    def executar(self, fonte: str | Path, *opcoes):
+        if isinstance(fonte, Path):
+            caminho, entrada = str(fonte), None
+        else:
+            caminho, entrada = "-", fonte
+
         return subprocess.run(
-            [sys.executable, "-m", "miniaed", *opcoes, "-"],
+            [sys.executable, "-m", "miniaed", *opcoes, caminho],
             cwd=PROJECT_ROOT,
-            input=fonte,
+            input=entrada,
             capture_output=True,
+            # O subprocesso também precisa escrever em UTF-8 quando usa pipes.
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
             encoding="utf-8",
             timeout=10,
         )
@@ -37,13 +45,7 @@ class InterpretadorTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as diretorio:
             caminho = Path(diretorio) / "programa.cmp"
             caminho.write_text(fonte, encoding="utf-8")
-            resultado = subprocess.run(
-                [sys.executable, "-m", "miniaed", str(caminho)],
-                cwd=PROJECT_ROOT,
-                capture_output=True,
-                encoding="utf-8",
-                timeout=10,
-            )
+            resultado = self.executar(caminho)
         self.assertEqual(resultado.returncode, 0, resultado.stderr)
         self.assertEqual(resultado.stdout, "5\n7\n")
         self.assertEqual(resultado.stderr, "")
