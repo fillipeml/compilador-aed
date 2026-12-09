@@ -9,6 +9,26 @@ from .errors import LanguageError
 from .interpreter import check, execute
 from .lexer import tokenize
 from .parser import parse
+from .steps import clean_source, token_listing
+
+
+def write_steps(path: Path, source: str) -> int:
+    """Grava nome1.cmp (Passo 1) e nome2.cmp (Passo 2) ao lado do fonte."""
+    step1 = path.with_name(f"{path.stem}1{path.suffix}")
+    step2 = path.with_name(f"{path.stem}2{path.suffix}")
+    cleaned = clean_source(source)
+    listing, errors = token_listing(cleaned)
+    try:
+        step1.write_text(cleaned, encoding="utf-8")
+        step2.write_text(listing, encoding="utf-8")
+    except OSError as error:
+        print(f"erro de gravação: {error}", file=sys.stderr)
+        return 1
+    print(f"Passo 1: {step1}")
+    print(f"Passo 2: {step2}")
+    for error in errors:
+        print(error, file=sys.stderr)
+    return 1 if errors else 0
 
 
 def main() -> int:
@@ -16,8 +36,14 @@ def main() -> int:
     modes = cli.add_mutually_exclusive_group()
     modes.add_argument("--tokens", action="store_true", help="exibe a lista de tokens")
     modes.add_argument("--ast", action="store_true", help="exibe a árvore sintática")
+    modes.add_argument(
+        "--passos", action="store_true",
+        help="grava os Passos 1 e 2 da AED (fonte limpo e lista de tokens)",
+    )
     cli.add_argument("fonte", help="arquivo-fonte UTF-8 ou '-' para a entrada padrão")
     args = cli.parse_args()
+    if args.passos and args.fonte == "-":
+        cli.error("--passos requer um arquivo-fonte")
 
     try:
         if args.fonte == "-":
@@ -28,6 +54,9 @@ def main() -> int:
     except (OSError, UnicodeError) as error:
         print(f"erro de leitura: {error}", file=sys.stderr)
         return 1
+
+    if args.passos:
+        return write_steps(Path(args.fonte), source)
 
     try:
         tokens = tokenize(source)

@@ -1,1 +1,3 @@
-imprima @;
+var preço = 10;
+var 2total = 5;
+imprima 7 @ 2;

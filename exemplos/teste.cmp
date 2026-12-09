@@ -1,0 +1,7 @@
+// Passos 1 e 2 da AED: comentários, linhas vazias e espaços extras
+var   preco = 25;
+var quantidade   =   4;
+
+// total da compra
+var total = preco * quantidade;
+imprima     total; // 100

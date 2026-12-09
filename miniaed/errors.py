@@ -15,3 +15,11 @@ class LanguageError(Exception):
     @classmethod
     def at(cls, stage: str, token: Token, message: str) -> LanguageError:
         return cls(stage, token.line, token.column, message)
+
+
+class LexicalErrors(LanguageError):
+    """Todos os erros léxicos de uma leitura, um diagnóstico por linha."""
+
+    def __init__(self, errors: list[LanguageError]):
+        Exception.__init__(self, "\n".join(str(error) for error in errors))
+        self.errors = errors

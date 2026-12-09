@@ -21,7 +21,11 @@ primario  = INT | IDENT | "(", expressao, ")" ;
    Espaço, tabulação, tabulação vertical, avanço de página e quebras
    LF/CRLF/CR são ignorados. // inicia comentário até a quebra de linha
    ou EOF e tem prioridade sobre o símbolo /.
-   As palavras reservadas e os identificadores distinguem caixa. *)
+   As palavras reservadas e os identificadores distinguem caixa.
+   Erros léxicos: um caractere fora das categorias acima é inválido, e
+   dígitos seguidos de letra ou _ ([0-9]+[A-Za-z_][A-Za-z0-9_]*, por
+   exemplo 2abc) formam um identificador inválido. A análise continua
+   após cada erro e informa todos eles. *)
 
 (* Na AST, as repetições de expressao e termo agrupam operadores
    binários à esquerda. A recursão em unario permite sinais sucessivos. *)
