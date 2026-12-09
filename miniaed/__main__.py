@@ -50,7 +50,7 @@ def main() -> int:
             data = sys.stdin.buffer.read()
         else:
             data = Path(args.fonte).read_bytes()
-        source = data.decode("utf-8")
+        source = data.decode("utf-8-sig")  # aceita UTF-8 com ou sem BOM
     except (OSError, UnicodeError) as error:
         print(f"erro de leitura: {error}", file=sys.stderr)
         return 1

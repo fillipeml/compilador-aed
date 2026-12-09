@@ -59,6 +59,14 @@ class InterpretadorTest(unittest.TestCase):
         self.assertEqual(resultado.stdout, "5\n7\n")
         self.assertEqual(resultado.stderr, "")
 
+    def test_aceita_utf8_com_bom(self):
+        with tempfile.TemporaryDirectory() as diretorio:
+            caminho = Path(diretorio) / "programa.cmp"
+            caminho.write_text("imprima 1;\n", encoding="utf-8-sig")
+            resultado = self.executar(caminho)
+        self.assertEqual(resultado.returncode, 0, resultado.stderr)
+        self.assertEqual(resultado.stdout, "1\n")
+
     def test_precedencia_associatividade_e_divisao_inteira(self):
         resultado = self.executar(
             "imprima 2 + 3 * 4;\n"
@@ -158,6 +166,25 @@ class InterpretadorTest(unittest.TestCase):
         )
         self.assertEqual(passo1, "var x = 1;\nimprima x$;\n")
         self.assertIn("[imprima,] [id,1] [;,]", passo2)
+
+    def test_passo_2_mantem_linhas_que_so_tem_erros(self):
+        #   não é espaço da linguagem: o Passo 1 o mantém e o Passo 2 o acusa.
+        resultado, passo1, passo2 = self.executar_passos("var a = 1;\n \n$\n")
+        self.assertEqual(resultado.returncode, 1, resultado.stderr)
+        self.assertEqual(
+            [linha.split(": ")[0] for linha in resultado.stderr.splitlines()],
+            ["2:1", "3:1"],
+        )
+        self.assertEqual(passo1, "var a = 1;\n \n$\n")
+        self.assertEqual(
+            passo2,
+            "[var,] [id,1] [=,] [cte,1] [;,]\n"
+            "\n"
+            "\n"
+            "\n"
+            "Tabela de identificadores\n"
+            "1 a\n",
+        )
 
     def test_passos_exigem_arquivo(self):
         resultado = self.executar("imprima 1;\n", "--passos")
