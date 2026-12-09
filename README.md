@@ -74,3 +74,13 @@ O diretório [exemplos](exemplos/) inclui entradas com erros léxicos, sintátic
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+## Gerar o relatório
+
+O relatório técnico (`relatorio.pdf`, 5 páginas) é escrito em LaTeX com a classe abnTeX2. O texto está em `relatorio.tex` e as referências em `referencias.bib`.
+
+```bash
+pdflatex relatorio && bibtex relatorio && pdflatex relatorio && pdflatex relatorio
+```
+
+A pasta `relatorio_abnt/` guarda o mesmo relatório no formato completo da ABNT, com capa, folha de rosto, resumo e sumário. Para gerá-lo, rode os mesmos comandos dentro da pasta, trocando `relatorio` por `relatorio_abnt`.

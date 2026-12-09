@@ -1,0 +1,429 @@
+% Relatório técnico da AED de Compiladores (abnTeX2, ABNT NBR 10719).
+% Compilar: pdflatex relatorio && bibtex relatorio && pdflatex relatorio && pdflatex relatorio
+\documentclass[12pt,oneside,a4paper,brazil,chapter=TITLE,sumario=tradicional]{abntex2}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{mathptmx}
+\usepackage{indentfirst}
+\usepackage{listings}
+\usepackage{upquote}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[alf]{abntex2cite}
+% Endereços eletrônicos sem os sinais < >, como na NBR 6023:2018.
+\def\UrlLeft{}
+\def\UrlRight{}
+
+% Títulos em Times 12, com destaque decrescente (NBR 6024):
+% seção primária em negrito e maiúsculas, secundária em negrito.
+\renewcommand{\ABNTEXchapterfont}{\rmfamily\bfseries}
+\renewcommand{\ABNTEXchapterfontsize}{\normalsize}
+\renewcommand{\ABNTEXsectionfont}{\rmfamily\bfseries}
+\renewcommand{\ABNTEXsectionfontsize}{\normalsize}
+\setlength{\afterchapskip}{\baselineskip}
+\setbeforesecskip{\baselineskip}
+\setaftersecskip{0.5\baselineskip}
+% Sumário com o mesmo destaque dos títulos no texto (NBR 6027).
+\renewcommand{\cftsectionfont}{\bfseries}
+\renewcommand{\cftsectionpagefont}{\bfseries}
+
+% Quadro (conteúdo textual, fechado): título acima ("Quadro 1 – ..."), fonte abaixo.
+\newfloat[chapter]{quadro}{loq}{Quadro}
+\newlistof{listofquadros}{loq}{Lista de quadros}
+\newlistentry{quadro}{loq}{0}
+\counterwithout{quadro}{chapter}
+\renewcommand{\thequadro}{\arabic{quadro}}
+\newcommand{\quadroautorefname}{Quadro}
+
+% Código-fonte como ilustração: título acima ("Código 1 – ..."), fonte abaixo.
+\newfloat[chapter]{codigo}{loc}{Código}
+\newlistof{listofcodigos}{loc}{Lista de códigos}
+\newlistentry{codigo}{loc}{0}
+\counterwithout{codigo}{chapter}
+\renewcommand{\thecodigo}{\arabic{codigo}}
+\newcommand{\codigoautorefname}{Código}
+\lstset{basicstyle=\ttfamily\footnotesize, columns=fixed, basewidth=0.5em,
+  breaklines=true, frame=single, showstringspaces=false,
+  aboveskip=2pt, belowskip=2pt, xleftmargin=3pt, xrightmargin=3pt,
+  literate={á}{{\'a}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ã}{{\~a}}1 {é}{{\'e}}1
+           {ê}{{\^e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ô}{{\^o}}1 {õ}{{\~o}}1
+           {ú}{{\'u}}1 {ç}{{\c{c}}}1 {Ç}{{\c{C}}}1 {É}{{\'E}}1}
+
+\titulo{MiniAED: interpretador de uma linguagem imperativa de inteiros}
+\autor{Fillipe Monteiro Loose\\Giovana Aguiar Verzeloni\\Guilherme Facchini\\%
+Leonardo Felipe Roncolato\\Melissa Gonzaga de Siqueira}
+\local{Goiânia}
+\data{2026}
+\instituicao{Pontifícia Universidade Católica de Goiás\par Escola Politécnica e de Artes}
+\tipotrabalho{Relatório técnico}
+\preambulo{Relatório técnico apresentado à disciplina CMP1076 -- Compiladores,
+da Escola Politécnica e de Artes da Pontifícia Universidade Católica de Goiás,
+como Atividade Externa da Disciplina (AED).}
+\orientador[Professor:]{Prof. Esp. Thalles Bruno Santos}
+
+% Capa: instituição, autores, título, local e ano (NBR 14724).
+\renewcommand{\imprimircapa}{%
+  \begin{capa}%
+    \center\ABNTEXchapterfont
+    {PONTIFÍCIA UNIVERSIDADE CATÓLICA DE GOIÁS\par
+     ESCOLA POLITÉCNICA E DE ARTES\par}
+    \vspace{2cm}
+    {\imprimirautor\par}
+    \vfill
+    {\large\imprimirtitulo\par}
+    \vfill
+    {\imprimirlocal\par}
+    {\imprimirdata\par}
+    \vspace*{1cm}
+  \end{capa}}
+
+\makeatletter
+\hypersetup{hidelinks, pdftitle={\@title}, pdfsubject={Relatório técnico -- CMP1076 Compiladores},
+  pdfauthor={Fillipe Monteiro Loose, Giovana Aguiar Verzeloni, Guilherme Facchini,
+  Leonardo Felipe Roncolato, Melissa Gonzaga de Siqueira}}
+\makeatother
+
+\begin{document}
+% Na ABNT, as divisões do texto são seções (NBR 6024).
+\renewcommand{\chapterautorefname}{Seção}
+\renewcommand{\sectionautorefname}{Seção}
+\renewcommand{\bibname}{REFERÊNCIAS}
+
+\pretextual
+\imprimircapa
+\imprimirfolhaderosto
+
+\begin{resumo}
+Este relatório descreve o MiniAED, interpretador de uma linguagem imperativa de
+inteiros desenvolvido como Atividade Externa da Disciplina (AED) de Compiladores.
+A linguagem admite declaração de variáveis, atribuição e impressão de expressões
+aritméticas com os quatro operadores básicos, parênteses e menos unário. O
+interpretador foi implementado em Python, apenas com a biblioteca padrão, e
+divide o processamento em quatro etapas: análise léxica por expressões regulares,
+análise sintática preditiva por descida recursiva sobre uma gramática LL(1)
+especificada em EBNF, verificação semântica das declarações e execução da árvore
+sintática abstrata. O analisador léxico continua a leitura após cada erro e
+informa, com linha e coluna, todos os caracteres e identificadores inválidos do
+programa. Uma opção de linha de comando reproduz os Passos 1 e 2 da AED: grava o
+programa sem comentários, linhas vazias e espaços repetidos e, em seguida, a lista
+de \textit{tokens} no formato [classe,atributo], acompanhada da tabela de
+identificadores. Os exemplos de execução mostram um programa válido e os
+diagnósticos de erros léxicos, sintáticos, semânticos e de execução, e dezessete
+testes automatizados verificam esse comportamento. O desenvolvimento evidenciou a
+relação entre a forma da gramática e a associatividade dos operadores e a
+necessidade de decidir quanto texto descartar na recuperação de erros léxicos.
+
+\vspace{\onelineskip}
+\noindent\textbf{Palavras-chave}: compiladores. interpretador. análise léxica.
+análise sintática. descida recursiva.
+\end{resumo}
+
+\pdfbookmark[0]{\contentsname}{toc}
+\tableofcontents*
+\cleardoublepage
+
+\textual
+\pagestyle{abntchapfirst}
+% Seções primárias sem quebra de página, para manter o relatório breve.
+\renewcommand*{\clearforchapter}{\par\addvspace{\baselineskip}}
+
+\chapter{INTRODUÇÃO}
+
+Um compilador traduz um programa-fonte por uma sequência de fases. A análise
+léxica agrupa os caracteres em \textit{tokens}, a análise sintática verifica a
+estrutura gramatical e a análise semântica confere a consistência do programa
+antes da geração de código ou da execução \cite[cap.~1]{aho2008}. Um interpretador
+percorre as mesmas fases de análise, mas executa o programa em vez de traduzi-lo.
+
+A AED de Compiladores consiste em projetar e implementar um tradutor ou
+interpretador de uma linguagem simplificada, com definição dos \textit{tokens},
+analisador léxico, gramática, analisador sintático, execução de comandos válidos
+e tratamento de erros léxicos e sintáticos. Este relatório apresenta o MiniAED,
+interpretador desenvolvido para essa atividade, cujo código-fonte, gramática,
+exemplos e testes estão em \href{https://github.com/fillipeml/compilador-aed}{\nolinkurl{https://github.com/fillipeml/compilador-aed}}. As
+seções seguintes tratam da linguagem, da arquitetura, das decisões de
+implementação, dos exemplos de execução e das considerações finais.
+
+\chapter{DESCRIÇÃO DA LINGUAGEM}\label{cap:linguagem}
+
+O MiniAED é uma linguagem textual para cálculos sequenciais com variáveis
+inteiras. Um programa é uma sequência de zero ou mais comandos terminados por
+ponto e vírgula, distribuídos livremente entre as linhas. Há três comandos: a
+declaração \texttt{var nome = expressão;} cria uma variável com valor inicial, a
+atribuição \texttt{nome = expressão;} altera uma variável já declarada e
+\texttt{imprima expressão;} escreve o valor da expressão em uma linha da saída.
+
+As expressões combinam literais inteiros, variáveis, parênteses, menos unário e
+os operadores binários \texttt{+}, \texttt{-}, \texttt{*} e \texttt{/}. Todas as
+variáveis pertencem a um único escopo, e cada uma deve ser declarada uma única
+vez, antes de ser lida ou receber atribuição. A divisão inteira arredonda o
+quociente para baixo, de modo que \texttt{-7 / 2} resulta em \texttt{-4}, e a
+divisão por zero é um erro de execução.
+
+\section{Convenções léxicas}
+
+Um \textit{token} é formado por uma classe e, quando necessário, por um atributo.
+O lexema é a sequência de caracteres reconhecida, e o padrão descreve os lexemas
+válidos de cada classe, normalmente por uma expressão regular
+\cite{santos2026lexica}. O \autoref{qua:tokens} relaciona as classes do MiniAED,
+seus padrões e a representação usada no Passo 2 da AED (\autoref{sec:passos}).
+
+\begin{quadro}[htb]
+\ABNTEXfontereduzida
+\caption{\label{qua:tokens}Classes de \textit{tokens} do MiniAED}
+\centering
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Classe} & \textbf{Padrão} & \textbf{Representação no Passo 2} \\ \hline
+Palavra reservada & \texttt{var}, \texttt{imprima} & \texttt{[var,]}, \texttt{[imprima,]} \\ \hline
+Identificador & \texttt{[A-Za-z\_][A-Za-z0-9\_]*} & \texttt{[id,$n$]}, com $n$ na tabela de identificadores \\ \hline
+Constante inteira & \texttt{[0-9]+} & \texttt{[cte,valor]} \\ \hline
+Símbolo & \texttt{= ; ( ) + - * /} & \texttt{[=,]}, \texttt{[;,]}, \texttt{[+,]} etc. \\ \hline
+\end{tabular}
+\fonte{Elaborado pelos autores (2026).}
+\end{quadro}
+
+Espaços, tabulações, quebras de linha e comentários, que vão de \texttt{//} até o
+fim da linha, são descartados. Palavras reservadas e identificadores diferenciam
+maiúsculas de minúsculas, e o sinal de \texttt{-7} é um \textit{token} separado
+do literal \texttt{7}. Há dois tipos de erro léxico: um caractere fora do
+alfabeto da linguagem, como \texttt{@} ou \texttt{ç}, e uma sequência de dígitos
+seguida de letra, como \texttt{2abc}, análoga ao identificador inválido
+\texttt{9x} dos exemplos da disciplina \cite{santos2026fases}.
+
+\section{Gramática}
+
+A sintaxe foi especificada em EBNF no arquivo \texttt{gramatica.ebnf}, reproduzido
+no \autoref{cod:gramatica}. Os níveis \texttt{expressao}, \texttt{termo} e
+\texttt{unario} codificam a precedência: o menos unário liga mais forte que a
+multiplicação e a divisão, que ligam mais forte que a soma e a subtração. As
+repetições entre chaves substituem a recursão à esquerda, que impediria a análise
+preditiva \cite[cap.~4]{aho2008}.
+
+\begin{codigo}[htb]
+\caption{\label{cod:gramatica}Gramática sintática do MiniAED em EBNF}
+\begin{lstlisting}
+programa  = { comando }, EOF ;
+comando   = "var", IDENT, "=", expressao, ";"
+          | IDENT, "=", expressao, ";"
+          | "imprima", expressao, ";" ;
+expressao = termo, { ( "+" | "-" ), termo } ;
+termo     = unario, { ( "*" | "/" ), unario } ;
+unario    = "-", unario | primario ;
+primario  = INT | IDENT | "(", expressao, ")" ;
+\end{lstlisting}
+\fonte{Elaborado pelos autores (2026).}
+\end{codigo}
+
+A gramática é LL(1). As alternativas de \texttt{comando} começam por
+\texttt{var}, por um identificador e por \texttt{imprima}, e as de
+\texttt{primario}, por um inteiro, um identificador e um parêntese. Como esses
+conjuntos FIRST são disjuntos, um único \textit{token} de antecipação basta para
+escolher a produção \cite{santos2026ll1}.
+
+\chapter{ARQUITETURA DO INTERPRETADOR}\label{cap:arquitetura}
+
+O MiniAED foi implementado em Python, versão 3.10 ou posterior, sem bibliotecas
+externas. Cada fase ocupa um módulo do pacote \texttt{miniaed} e entrega à
+seguinte uma estrutura de dados explícita, conforme a \autoref{fig:arquitetura}.
+O módulo \texttt{\_\_main\_\_.py} implementa a linha de comando e lê o
+programa-fonte em UTF-8.
+
+\begin{figure}[htb]
+\caption{\label{fig:arquitetura}Arquitetura do MiniAED}
+\centering
+\begin{tikzpicture}[font=\footnotesize, node distance=6mm and 12mm,
+  etapa/.style={draw, rounded corners=2pt, align=center, minimum height=13mm, text width=27mm},
+  seta/.style={-{Stealth[length=2mm]}}]
+  \node[align=center] (fonte) {programa\\\texttt{.cmp}};
+  \node[etapa, right=of fonte] (lex) {Análise léxica\\{\scriptsize\ttfamily lexer.py}};
+  \node[etapa, right=of lex] (sin) {Análise sintática\\{\scriptsize\ttfamily parser.py}};
+  \node[etapa, right=of sin] (int) {Verificação semântica\\e execução\\{\scriptsize\ttfamily interpreter.py}};
+  \path (lex.north west) -- coordinate[midway] (topo) (int.north east);
+  \node[draw, dashed, align=center, minimum height=7mm, above=7mm of topo,
+        minimum width=112mm] (diag)
+        {diagnósticos na saída de erro: \texttt{linha:coluna: erro fase: mensagem}};
+  \node[etapa, below=of lex] (passos) {Passos 1 e 2\\{\scriptsize\ttfamily steps.py}};
+  \node[align=center, right=6mm of passos] (arqs) {\texttt{teste1.cmp}\\\texttt{teste2.cmp}};
+  \node[align=center, below=of int] (saida) {valores na saída padrão};
+  \draw[seta] (fonte) -- (lex);
+  \draw[seta] (lex) -- node[above] {\textit{tokens}} (sin);
+  \draw[seta] (sin) -- node[above] {AST} (int);
+  \draw[seta] (int) -- (saida);
+  \draw[seta] (fonte) |- node[pos=0.75, above] {\texttt{-{}-passos}} (passos);
+  \draw[seta] (passos) -- (arqs);
+  \foreach \fase in {lex, sin, int}
+    \draw[seta, dashed] (\fase.north) -- (\fase.north |- diag.south);
+\end{tikzpicture}
+\fonte{Elaborada pelos autores (2026).}
+\end{figure}
+
+Os erros de todas as fases seguem o mesmo formato, com linha e coluna contadas a
+partir de 1, e encerram o programa com código 1. As opções \texttt{-{}-tokens} e
+\texttt{-{}-ast} param após a análise léxica e após a sintática, para inspeção, e
+\texttt{-{}-passos} gera os Passos 1 e 2 sem executar o programa.
+
+\chapter{DECISÕES DE IMPLEMENTAÇÃO}\label{cap:decisoes}
+
+As decisões a seguir buscam manter cada fase simples e localizar com precisão
+o ponto em que um programa deixa de ser válido.
+
+\section{Análise léxica}
+
+O analisador léxico aplica, a partir da posição corrente, uma única expressão
+regular com alternativas nomeadas para as classes do \autoref{qua:tokens}, os
+espaços, as quebras de linha e os comentários. A ordem das alternativas resolve
+os conflitos: o comentário \texttt{//} é testado antes do símbolo \texttt{/}, e o
+identificador é lido por inteiro antes da comparação com as palavras reservadas.
+Assim, \texttt{variavel} forma um único identificador, conforme a regra do lexema
+mais longo (\textit{maximal munch}) \cite{santos2026analisador}.
+
+Diante de um caractere inválido, o analisador registra o erro, descarta apenas
+esse caractere e continua, em uma forma de recuperação em modo pânico
+\cite[cap.~3]{aho2008}. Uma sequência como \texttt{2abc} é descartada por inteiro,
+para que as letras restantes não gerem identificadores espúrios. Ao fim da
+leitura, todos os erros léxicos são informados juntos, um por linha.
+
+\section{Passos 1 e 2 da AED}\label{sec:passos}
+
+Os Passos 1 e 2 da AED foram apresentados nas aulas como etapas iniciais do
+analisador léxico \cite{santos2026glc}. A opção
+\texttt{-{}-passos} os reproduz a partir de um arquivo como \texttt{teste.cmp}. O
+Passo 1 grava \texttt{teste1.cmp}, sem comentários, linhas vazias e espaços
+repetidos. O Passo 2 analisa esse arquivo e grava \texttt{teste2.cmp}, cuja linha
+$n$ contém os \textit{tokens} da linha $n$ de \texttt{teste1.cmp} no formato
+[classe,atributo] \cite{santos2026sintatica}, seguidos da tabela de identificadores, numerados na ordem da
+primeira ocorrência. Os erros são informados pelas linhas de \texttt{teste1.cmp},
+e uma linha que só contém erros fica vazia em \texttt{teste2.cmp}, o que preserva
+a correspondência entre os arquivos.
+
+\section{Análise sintática}
+
+O analisador sintático foi implementado por descida recursiva, com uma função
+para cada não terminal do \autoref{cod:gramatica} e um \textit{token} de
+antecipação \cite[cap.~4]{aho2008}. Cada repetição de operadores é reconhecida em
+um laço, e cada operador cria um nó cuja subárvore esquerda contém a expressão já
+reconhecida. Essa construção torna os operadores associativos à esquerda, e
+\texttt{10 - 3 - 2} é avaliado como \texttt{(10 - 3) - 2}. A AST distingue
+declarações, atribuições e impressões, e suas expressões contêm literais,
+variáveis e operações unárias e binárias. Ao encontrar um \textit{token}
+inesperado, o analisador informa o que esperava e o que encontrou.
+
+\section{Verificação semântica e execução}
+
+A verificação semântica percorre os comandos na ordem do texto com o conjunto de
+nomes já declarados. Ela rejeita o uso de variável não declarada e a declaração
+repetida, e verifica o inicializador antes de incluir o nome, de modo que
+\texttt{var x = x + 1;} é rejeitado. A execução só começa depois que o programa
+inteiro é aceito, e um programa com erro semântico não produz saída parcial. O
+interpretador guarda os valores em um dicionário e avalia cada expressão em
+pós-ordem com uma pilha explícita. A divisão por zero é detectada nesse momento e
+informada na posição do operador.
+
+\chapter{EXEMPLOS DE EXECUÇÃO}\label{cap:exemplos}
+
+Os exemplos estão no diretório \texttt{exemplos} e são executados na raiz do
+projeto com \texttt{python3 -m miniaed} seguido do nome do arquivo. O
+\autoref{cod:calculo} apresenta um programa válido e a saída correspondente. A
+multiplicação é agrupada antes da soma, os parênteses dão prioridade à subtração
+e a última linha mostra o arredondamento de um quociente negativo.
+
+\begin{codigo}[htb]
+\caption{\label{cod:calculo}Programa \texttt{calculo.cmp} e sua saída}
+\begin{minipage}[t]{0.70\textwidth}
+\begin{lstlisting}
+// Declaração, precedência, atribuição e divisão inteira
+var base = 10;
+var total = base + 2 * 3;
+imprima total;
+total = (total - 4) / 2;
+imprima total;
+imprima -7 / 2;
+\end{lstlisting}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.26\textwidth}
+\begin{lstlisting}
+16
+6
+-4
+\end{lstlisting}
+\end{minipage}
+\fonte{Elaborado pelos autores (2026).}
+\end{codigo}
+
+O \autoref{cod:passos} mostra os arquivos gerados pela opção \texttt{-{}-passos}
+para \texttt{teste.cmp}, que contém comentários, uma linha vazia e espaços
+repetidos.
+
+\begin{codigo}[htb]
+\caption{\label{cod:passos}Arquivos dos Passos 1 e 2 gerados a partir de \texttt{teste.cmp}}
+\begin{minipage}[t]{0.40\textwidth}
+\begin{lstlisting}[title={\texttt{teste1.cmp}}]
+var preco = 25;
+var quantidade = 4;
+var total = preco * quantidade;
+imprima total;
+\end{lstlisting}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.57\textwidth}
+\begin{lstlisting}[title={\texttt{teste2.cmp}}]
+[var,] [id,1] [=,] [cte,25] [;,]
+[var,] [id,2] [=,] [cte,4] [;,]
+[var,] [id,3] [=,] [id,1] [*,] [id,2] [;,]
+[imprima,] [id,3] [;,]
+
+Tabela de identificadores
+1 preco
+2 quantidade
+3 total
+\end{lstlisting}
+\end{minipage}
+\fonte{Elaborado pelos autores (2026).}
+\end{codigo}
+
+O \autoref{cod:erros} reúne os diagnósticos dos exemplos de erro. O arquivo
+\texttt{erro\_lexico.cmp} tem um erro léxico em cada linha, e os três são
+informados na mesma execução.
+
+\begin{codigo}[htb]
+\caption{\label{cod:erros}Diagnósticos dos exemplos de erro}
+\begin{lstlisting}
+$ python3 -m miniaed exemplos/erro_lexico.cmp
+1:8: erro léxico: caractere inválido 'ç'
+2:5: erro léxico: identificador inválido '2total': não pode começar com dígito
+3:11: erro léxico: caractere inválido '@'
+$ python3 -m miniaed exemplos/erro_sintatico.cmp
+2:1: erro sintático: esperado ';', encontrado 'imprima'
+$ python3 -m miniaed exemplos/erro_semantico.cmp
+1:9: erro semântico: variável 'x' não declarada
+$ python3 -m miniaed exemplos/erro_execucao.cmp
+1:11: erro de execução: divisão por zero
+\end{lstlisting}
+\fonte{Elaborado pelos autores (2026).}
+\end{codigo}
+
+Dezessete testes automatizados executam o interpretador como processo separado
+e conferem saída, código de retorno e posição dos diagnósticos desses casos.
+
+\chapter{CONSIDERAÇÕES FINAIS}\label{cap:consideracoes}
+
+A principal dificuldade foi conciliar a gramática
+preditiva com a associatividade à esquerda. Sem recursão à esquerda, a gramática
+reconhece as sequências de operadores, mas a associatividade depende da forma
+como a AST é montada, e o caso \texttt{10 - 3 - 2} tornou isso visível na saída.
+A segunda foi a recuperação de erros léxicos, que exigiu decidir quanto texto
+descartar e manter a correspondência de linhas entre os arquivos dos Passos.
+
+Entre os aprendizados, destaca-se a vantagem de separar as fases. A AST de
+\texttt{imprima x;} é válida mesmo sem a declaração de \texttt{x}, e
+\texttt{8 / (3 - 3)} só falha na avaliação do divisor. Como a posição de cada
+\textit{token} chega até a execução, os quatro tipos de erro seguem o mesmo
+formato. Como extensão, o analisador sintático poderia
+recuperar-se em modo pânico no ponto e vírgula seguinte e informar mais de um erro
+por execução \cite[cap.~4]{aho2008}.
+
+\postextual
+\bibliography{referencias}
+
+\end{document}
